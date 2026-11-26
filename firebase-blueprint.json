@@ -1,0 +1,249 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated analyst or cardholder profile without sensitive PII exposure.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the user.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "description": "System role of the user.",
+          "enum": ["analyst", "admin"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        }
+      },
+      "required": ["uid", "name", "role", "createdAt", "updatedAt"]
+    },
+    "CustomCard": {
+      "title": "CustomCard",
+      "description": "User-registered credit card with masked number, network, and fraud protection rules.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the card owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cardholderName": {
+          "type": "string",
+          "description": "Name printed on the card.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "last4": {
+          "type": "string",
+          "description": "Last 4 digits of the card number.",
+          "minLength": 4,
+          "maxLength": 4,
+          "pattern": "^[0-9]{4}$"
+        },
+        "maskedNumber": {
+          "type": "string",
+          "description": "Masked card representation (e.g., **** **** **** 4242).",
+          "minLength": 16,
+          "maxLength": 25
+        },
+        "network": {
+          "type": "string",
+          "description": "Card payment network.",
+          "enum": ["Visa", "Mastercard", "Amex", "Discover"],
+          "maxLength": 20
+        },
+        "expiry": {
+          "type": "string",
+          "description": "Card expiration date in MM/YY format.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^(0[1-9]|1[0-2])\\/[0-9]{2}$"
+        },
+        "dailyLimit": {
+          "type": "number",
+          "description": "Daily spending limit in USD."
+        },
+        "homeCountry": {
+          "type": "string",
+          "description": "Primary billing country/region for geo-anomaly checks.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "description": "Card operational status.",
+          "enum": ["active", "frozen"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        }
+      },
+      "required": [
+        "ownerId",
+        "cardholderName",
+        "last4",
+        "maskedNumber",
+        "network",
+        "expiry",
+        "dailyLimit",
+        "homeCountry",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TransactionRecord": {
+      "title": "TransactionRecord",
+      "description": "Credit card transaction evaluated by the ML Fraud Detection Engine.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user who owns/monitored this transaction.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cardId": {
+          "type": "string",
+          "description": "ID of the associated CustomCard.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cardLast4": {
+          "type": "string",
+          "description": "Last 4 digits of the card used.",
+          "minLength": 4,
+          "maxLength": 4,
+          "pattern": "^[0-9]{4}$"
+        },
+        "merchantName": {
+          "type": "string",
+          "description": "Merchant name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "description": "Merchant category.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "amount": {
+          "type": "number",
+          "description": "Transaction amount in USD."
+        },
+        "location": {
+          "type": "string",
+          "description": "Transaction city and country.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "distanceKm": {
+          "type": "number",
+          "description": "Distance from cardholder home location in kilometers."
+        },
+        "entryMethod": {
+          "type": "string",
+          "description": "POS or online entry mode.",
+          "enum": ["Chip", "Contactless", "Online", "Swipe"],
+          "maxLength": 20
+        },
+        "riskScore": {
+          "type": "number",
+          "description": "ML ensemble fraud risk score from 0 to 100."
+        },
+        "prediction": {
+          "type": "string",
+          "description": "ML classification outcome.",
+          "enum": ["Legitimate", "Suspicious", "Fraudulent"],
+          "maxLength": 20
+        },
+        "status": {
+          "type": "string",
+          "description": "Operational adjudication status.",
+          "enum": ["approved", "flagged", "blocked", "verified_safe"],
+          "maxLength": 20
+        },
+        "explanation": {
+          "type": "string",
+          "description": "Detailed risk assessment explanation.",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        }
+      },
+      "required": [
+        "ownerId",
+        "cardId",
+        "cardLast4",
+        "merchantName",
+        "category",
+        "amount",
+        "location",
+        "distanceKm",
+        "entryMethod",
+        "riskScore",
+        "prediction",
+        "status",
+        "explanation",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile documents keyed by Firebase Auth UID."
+    },
+    "/cards/{cardId}": {
+      "schema": { "$ref": "#/entities/CustomCard" },
+      "description": "Custom credit cards registered by users for fraud monitoring."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/TransactionRecord" },
+      "description": "Analyzed credit card transactions and fraud risk assessments."
+    }
+  }
+}

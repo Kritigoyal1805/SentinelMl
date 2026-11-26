@@ -1,0 +1,6 @@
+{
+  "name": "SentinelAI Fraud Shield",
+  "description": "AI-Based Credit Card Fraud Detection System with real-time Machine Learning risk scoring, custom credit card vault management, and anomaly alerting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

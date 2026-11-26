@@ -1,0 +1,226 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == "svyas5658@gmail.com"
+      );
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'role', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.role is string && data.role.size() <= 20 && (data.role == 'analyst' || data.role == 'admin') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: CustomCard
+    function isValidCustomCard(data) {
+      return data.keys().hasAll([
+          'ownerId', 'cardholderName', 'last4', 'maskedNumber',
+          'network', 'expiry', 'dailyLimit', 'homeCountry',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'cardholderName', 'last4', 'maskedNumber',
+          'network', 'expiry', 'dailyLimit', 'homeCountry',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerId == request.auth.uid &&
+        data.cardholderName is string && data.cardholderName.size() >= 2 && data.cardholderName.size() <= 80 &&
+        data.last4 is string && data.last4.size() == 4 && data.last4.matches('^[0-9]{4}$') &&
+        data.maskedNumber is string && data.maskedNumber.size() >= 16 && data.maskedNumber.size() <= 25 &&
+        data.network is string && data.network.size() <= 20 &&
+        (data.network == 'Visa' || data.network == 'Mastercard' || data.network == 'Amex' || data.network == 'Discover') &&
+        data.expiry is string && data.expiry.size() == 5 && data.expiry.matches('^(0[1-9]|1[0-2])\\/[0-9]{2}$') &&
+        (data.dailyLimit is int || data.dailyLimit is float) && data.dailyLimit > 0 && data.dailyLimit <= 1000000 &&
+        data.homeCountry is string && data.homeCountry.size() >= 2 && data.homeCountry.size() <= 60 &&
+        data.status is string && data.status.size() <= 20 && (data.status == 'active' || data.status == 'frozen') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: TransactionRecord
+    function isValidTransactionRecord(data) {
+      return data.keys().hasAll([
+          'ownerId', 'cardId', 'cardLast4', 'merchantName', 'category',
+          'amount', 'location', 'distanceKm', 'entryMethod', 'riskScore',
+          'prediction', 'status', 'explanation', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'cardId', 'cardLast4', 'merchantName', 'category',
+          'amount', 'location', 'distanceKm', 'entryMethod', 'riskScore',
+          'prediction', 'status', 'explanation', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerId == request.auth.uid &&
+        data.cardId is string && isValidId(data.cardId) &&
+        data.cardLast4 is string && data.cardLast4.size() == 4 && data.cardLast4.matches('^[0-9]{4}$') &&
+        data.merchantName is string && data.merchantName.size() >= 1 && data.merchantName.size() <= 100 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 10000000 &&
+        data.location is string && data.location.size() >= 2 && data.location.size() <= 100 &&
+        (data.distanceKm is int || data.distanceKm is float) && data.distanceKm >= 0 && data.distanceKm <= 50000 &&
+        data.entryMethod is string && data.entryMethod.size() <= 20 &&
+        (data.entryMethod == 'Chip' || data.entryMethod == 'Contactless' || data.entryMethod == 'Online' || data.entryMethod == 'Swipe') &&
+        (data.riskScore is int || data.riskScore is float) && data.riskScore >= 0 && data.riskScore <= 100 &&
+        data.prediction is string && data.prediction.size() <= 20 &&
+        (data.prediction == 'Legitimate' || data.prediction == 'Suspicious' || data.prediction == 'Fraudulent') &&
+        data.status is string && data.status.size() <= 20 &&
+        (data.status == 'approved' || data.status == 'flagged' || data.status == 'blocked' || data.status == 'verified_safe') &&
+        data.explanation is string && data.explanation.size() >= 1 && data.explanation.size() <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Collection: /admins/{adminId}
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // Collection: /users/{userId}
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().role == 'analyst' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']))
+        );
+
+      allow delete: if false;
+    }
+
+    // Collection: /cards/{cardId}
+    match /cards/{cardId} {
+      allow get: if isSignedIn() && isValidId(cardId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser() &&
+        isValidId(cardId) &&
+        isValidCustomCard(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(cardId) &&
+        isValidCustomCard(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().last4 == existing().last4 &&
+        incoming().maskedNumber == existing().maskedNumber &&
+        incoming().network == existing().network &&
+        incoming().expiry == existing().expiry &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'dailyLimit', 'homeCountry', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(cardId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Collection: /transactions/{transactionId}
+    match /transactions/{transactionId} {
+      allow get: if isSignedIn() && isValidId(transactionId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser() &&
+        isValidId(transactionId) &&
+        isValidTransactionRecord(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/cards/$(incoming().cardId)) &&
+        get(/databases/$(database)/documents/cards/$(incoming().cardId)).data.ownerId == request.auth.uid;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(transactionId) &&
+        isValidTransactionRecord(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().cardId == existing().cardId &&
+        incoming().cardLast4 == existing().cardLast4 &&
+        incoming().merchantName == existing().merchantName &&
+        incoming().category == existing().category &&
+        incoming().amount == existing().amount &&
+        incoming().location == existing().location &&
+        incoming().distanceKm == existing().distanceKm &&
+        incoming().entryMethod == existing().entryMethod &&
+        incoming().riskScore == existing().riskScore &&
+        incoming().prediction == existing().prediction &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            existing().status != 'blocked' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'explanation', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(transactionId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}
